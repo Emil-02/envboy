@@ -8,6 +8,8 @@
 
 > **Using an AI coding agent?** Install [`jaga-skill`](https://github.com/Emil-02/jaga/tree/main/skills/jaga-skill) with `npx jaga-skill init` — a gate that stops the agent before commit/deploy when secrets or personal data are detected. It also guards `.env` files.
 
+> Part of [amboyy-tools](https://emil-02.github.io/amboyy-tools/): small open-source tools to check your code, apps, and network before you ship.
+
 ```console
 $ envboy backup ~/Proyek
 ✓ Backed up 23 files from 14 repos to ~/envboy.vault (passphrase)
@@ -42,6 +44,12 @@ envboy handles all of it:
 
 ```sh
 go install github.com/Emil-02/envboy@latest
+```
+
+Or with Homebrew (macOS, Linux):
+
+```sh
+brew install emil-02/tap/envboy
 ```
 
 Or download a binary from [Releases](https://github.com/Emil-02/envboy/releases) (Linux, macOS, Windows; amd64 and arm64).

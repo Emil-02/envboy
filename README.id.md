@@ -4,6 +4,8 @@
 
 🇬🇧 [Read in English](README.md)
 
+> Bagian dari [amboyy-tools](https://emil-02.github.io/amboyy-tools/): kumpulan tool open source untuk memeriksa kode, aplikasi, dan jaringan sebelum dirilis.
+
 File `.env` memang sengaja tidak dimasukkan ke git. Dari sisi keamanan itu benar, tapi akibatnya setiap kali install ulang atau
 ganti laptop kamu harus menyalin puluhan file satu per satu, entah lewat flashdisk, chat ke diri sendiri, atau skrip
 `restore-env.sh` lama. Ada juga risiko secret tidak sengaja ikut ter-commit.
@@ -22,6 +24,12 @@ ganti laptop kamu harus menyalin puluhan file satu per satu, entah lewat flashdi
 
 ```sh
 go install github.com/Emil-02/envboy@latest
+```
+
+Atau lewat Homebrew (macOS/Linux):
+
+```sh
+brew install emil-02/tap/envboy
 ```
 
 Kamu juga bisa mengunduh binary dari [Releases](https://github.com/Emil-02/envboy/releases).
