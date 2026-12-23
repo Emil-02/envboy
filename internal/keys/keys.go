@@ -57,8 +57,10 @@ type Encryption struct {
 func (s *Source) Encryption() (*Encryption, error) {
 	if !s.ForcePassphrase {
 		var recips []age.Recipient
+		// envboy sengaja tetap memakai kunci X25519 agar vault dan file kunci yang
+		// sudah ada tetap kompatibel; kunci hybrid post-quantum dipertimbangkan terpisah.
 		for _, r := range s.Recipients {
-			rec, err := age.ParseX25519Recipient(strings.TrimSpace(r))
+			rec, err := age.ParseX25519Recipient(strings.TrimSpace(r)) //nolint:staticcheck // X25519 dipertahankan, lihat catatan di atas.
 			if err != nil {
 				return nil, fmt.Errorf("recipient %q: %w", r, err)
 			}
@@ -69,7 +71,7 @@ func (s *Source) Encryption() (*Encryption, error) {
 			if err != nil {
 				return nil, err
 			}
-			rs, err := age.ParseRecipients(f)
+			rs, err := age.ParseRecipients(f) //nolint:staticcheck // Menerima recipient X25519 yang sudah ada.
 			_ = f.Close()
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", path, err)
@@ -217,7 +219,7 @@ func (s *Source) fileIdentities() ([]age.Identity, error) {
 
 // Generate creates a new X25519 identity file at path (0600) and returns the public key.
 func Generate(path string) (string, error) {
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateX25519Identity() //nolint:staticcheck // Format kunci X25519 dipertahankan agar kompatibel.
 	if err != nil {
 		return "", err
 	}
