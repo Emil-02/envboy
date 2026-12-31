@@ -192,9 +192,13 @@ func scanRoot(root string, opt Options, skip map[string]bool) ([]Repo, error) {
 				return fs.SkipDir
 			}
 			if _, err := os.Lstat(filepath.Join(p, ".git")); err == nil {
-				gitDirs[p] = true
+				top, err := gitinfo.TopLevel(p)
+				if err != nil {
+					return nil
+				}
+				gitDirs[top] = true
 				if opt.AllRepos {
-					get(p, true)
+					get(top, true)
 				}
 			}
 			return nil
@@ -300,7 +304,9 @@ func nearest(dir string, gitDirs map[string]bool) string {
 func enclosingRepo(dir string) string {
 	for d := dir; ; {
 		if _, err := os.Lstat(filepath.Join(d, ".git")); err == nil {
-			return d
+			if top, err := gitinfo.TopLevel(d); err == nil {
+				return top
+			}
 		}
 		parent := filepath.Dir(d)
 		if parent == d {

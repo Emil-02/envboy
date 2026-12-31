@@ -114,6 +114,36 @@ func TestScan(t *testing.T) {
 	}
 }
 
+func TestInvalidGitMarkerDoesNotCapturePlainFolder(t *testing.T) {
+	base := t.TempDir()
+	workspace := filepath.Join(base, "workspace")
+	projects := filepath.Join(workspace, "projects")
+	plain := filepath.Join(projects, "plain")
+	if err := os.MkdirAll(plain, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// A placeholder .git directory can appear in temporary or mounted paths;
+	// only a repository recognized by Git should claim nested env files.
+	if err := os.Mkdir(filepath.Join(workspace, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Write(t, filepath.Join(plain, ".env"), "A=1\n")
+
+	repos, err := discover.Scan([]string{projects}, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repos) != 1 {
+		t.Fatalf("repos = %+v", repos)
+	}
+	if repos[0].Dir != plain || repos[0].RelPath != "plain" || repos[0].Key != "path:plain" {
+		t.Fatalf("plain folder was captured by invalid marker: %+v", repos[0])
+	}
+	if len(repos[0].EnvFiles) != 1 || repos[0].EnvFiles[0].Rel != ".env" {
+		t.Fatalf("env files = %+v", repos[0].EnvFiles)
+	}
+}
+
 func TestScanInsideRepo(t *testing.T) {
 	root := t.TempDir()
 	repo := testutil.Repo(t, filepath.Join(root, "repo"), "https://github.com/me/repo")

@@ -96,7 +96,7 @@ func TestBackupRestoreOnNewMachine(t *testing.T) {
 	}
 	for _, it := range plan.Items {
 		if it.Action != "create" {
-			t.Fatalf("plan item %+v", it)
+			t.Fatalf("plan item %+v\nfull plan: %s", it, out)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(newWeb, ".env")); err == nil {
@@ -129,6 +129,26 @@ func TestBackupRestoreOnNewMachine(t *testing.T) {
 	t.Setenv("ENVBOY_PASSPHRASE", "wrong")
 	if _, code := run(t, "restore", fresh, "--vault", vaultPath, "-n"); code == 0 {
 		t.Fatal("wrong passphrase should fail")
+	}
+}
+
+func TestRestoreWithoutConfirmationDoesNotWriteInNonInteractiveMode(t *testing.T) {
+	dir := setup(t)
+	old := filepath.Join(dir, "old")
+	oldRepo := testutil.Repo(t, filepath.Join(old, "app"), "https://github.com/me/app")
+	testutil.Write(t, filepath.Join(oldRepo, ".env"), "TOKEN=synthetic\n")
+	vaultPath := filepath.Join(dir, "envboy.vault")
+	if out, code := run(t, "backup", old, "--vault", vaultPath); code != 0 {
+		t.Fatalf("backup: %d\n%s", code, out)
+	}
+
+	fresh := filepath.Join(dir, "fresh")
+	newRepo := testutil.Repo(t, filepath.Join(fresh, "renamed-app"), "git@github.com:me/app.git")
+	if _, code := run(t, "restore", fresh, "--vault", vaultPath); code == 0 {
+		t.Fatal("restore without --yes should refuse in a non-interactive session")
+	}
+	if _, err := os.Stat(filepath.Join(newRepo, ".env")); !os.IsNotExist(err) {
+		t.Fatalf("unconfirmed restore wrote a file, stat error = %v", err)
 	}
 }
 

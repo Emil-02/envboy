@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"time"
 
 	"github.com/Emil-02/envboy/internal/backup"
 	"github.com/Emil-02/envboy/internal/discover"
@@ -227,11 +226,22 @@ func Apply(p Plan, opt Options) Result {
 }
 
 func moveAside(path string) (string, error) {
-	bak := path + ".bak"
-	if _, err := os.Lstat(bak); err == nil {
-		bak = path + ".bak." + time.Now().Format("20060102-150405")
+	base := path + ".bak"
+	for i := 0; ; i++ {
+		bak := base
+		if i > 0 {
+			bak = fmt.Sprintf("%s.%d", base, i)
+		}
+		if _, err := os.Lstat(bak); err == nil {
+			continue
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		if err := os.Rename(path, bak); err != nil {
+			return "", err
+		}
+		return bak, nil
 	}
-	return bak, os.Rename(path, bak)
 }
 
 // Status compares the vault with the disk.

@@ -111,6 +111,63 @@ func TestPlanAndApply(t *testing.T) {
 	}
 }
 
+func TestApplyResumesAfterPartialRestore(t *testing.T) {
+	root := t.TempDir()
+	repo := testutil.Repo(t, filepath.Join(root, "app"), "https://github.com/me/app")
+	v := vault.New("t")
+	v.Entries = []vault.Entry{
+		entry("github.com/me/app", "github.com/me/app", "app", ".env", "A=1\n"),
+		entry("github.com/me/app", "github.com/me/app", "app", ".env.local", "B=2\n"),
+	}
+
+	plan := restore.Build(v, scanAll(t, root), []string{root})
+	first := restore.Apply(plan, restore.Options{Filter: func(it restore.Item) bool { return it.File == ".env" }})
+	if len(first.Written) != 1 || len(first.Errors) != 0 {
+		t.Fatalf("partial restore = %+v", first)
+	}
+	if testutil.Read(t, filepath.Join(repo, ".env")) != "A=1\n" {
+		t.Fatal("first file was not restored before interruption")
+	}
+	if _, err := os.Stat(filepath.Join(repo, ".env.local")); !os.IsNotExist(err) {
+		t.Fatalf("second file should remain missing after interruption, stat error = %v", err)
+	}
+
+	// Rebuilding the plan detects the first file as identical and restores only
+	// the remaining file, matching what a fresh CLI invocation does after restart.
+	resume := restore.Apply(restore.Build(v, scanAll(t, root), []string{root}), restore.Options{})
+	if len(resume.Written) != 1 || len(resume.Errors) != 0 {
+		t.Fatalf("resumed restore = %+v", resume)
+	}
+	if testutil.Read(t, filepath.Join(repo, ".env")) != "A=1\n" || testutil.Read(t, filepath.Join(repo, ".env.local")) != "B=2\n" {
+		t.Fatal("resume did not leave all files restored")
+	}
+}
+
+func TestBackupExistingKeepsEveryPreviousBackup(t *testing.T) {
+	root := t.TempDir()
+	repo := testutil.Repo(t, filepath.Join(root, "app"), "https://github.com/me/app")
+	target := filepath.Join(repo, ".env")
+	testutil.Write(t, target, "A=current\n")
+	testutil.Write(t, target+".bak", "A=older\n")
+	testutil.Write(t, target+".bak.1", "A=oldest\n")
+	v := vault.New("t")
+	v.Entries = []vault.Entry{entry("github.com/me/app", "github.com/me/app", "app", ".env", "A=vault\n")}
+
+	res := restore.Apply(restore.Build(v, scanAll(t, root), []string{root}), restore.Options{BackupExisting: true})
+	if len(res.Written) != 1 || len(res.BackedUp) != 1 || len(res.Errors) != 0 {
+		t.Fatalf("backup-existing = %+v", res)
+	}
+	if res.BackedUp[0] != target+".bak.2" {
+		t.Fatalf("backup path = %q, want %q", res.BackedUp[0], target+".bak.2")
+	}
+	if testutil.Read(t, res.BackedUp[0]) != "A=current\n" || testutil.Read(t, target+".bak") != "A=older\n" || testutil.Read(t, target+".bak.1") != "A=oldest\n" {
+		t.Fatal("a previous backup was changed or the current file was not preserved")
+	}
+	if testutil.Read(t, target) != "A=vault\n" {
+		t.Fatal("vault version was not restored")
+	}
+}
+
 func TestAmbiguousClones(t *testing.T) {
 	root := t.TempDir()
 	testutil.Repo(t, filepath.Join(root, "one"), "git@github.com:me/x.git")
